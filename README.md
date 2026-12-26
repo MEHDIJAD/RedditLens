@@ -56,7 +56,7 @@ The identity service (**auth-svc**, NestJS) decides who gets in and what they ca
 
 ## Built with
 
-<p align="center"><img src=".github/assets/auth-stack.png" alt="Stack used on the identity and security side: TypeScript, NestJS, Node.js, Prisma, PostgreSQL, Redis, JWT, Passport, Vault, Docker, nginx, Prometheus, Grafana, GitHub Actions, Next.js, React, Swagger, Jest" width="520"></p>
+<p align="center"><img src=".github/assets/stack.png" alt="RedditLens stack: TypeScript, Next.js, React, Tailwind CSS, shadcn/ui, TanStack Query, Socket.IO, NestJS, Node.js, Passport, JWT, Prisma, Python, FastAPI, Transformers, OpenRouter, PostgreSQL, Redis, nginx, ModSecurity CRS, Vault, Docker, Prometheus, Grafana, MinIO, Stripe, GitHub Actions, Swagger, Jest, Bash" width="760"></p>
 
 <details>
 <summary><b>The full stack, layer by layer</b></summary>
