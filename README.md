@@ -4,7 +4,6 @@
 
 ![RedditLens landing page: paste a thread, a subreddit or a keyword and get a scored SWOT](.github/assets/landing.jpg)
 
-**My part (auth-svc, monitoring):** 
 [![TypeScript, Node.js, NestJS, Prisma, PostgreSQL, Redis, Docker, nginx, Prometheus, Grafana, GitHub Actions](https://skillicons.dev/icons?i=ts,nodejs,nestjs,prisma,postgres,redis,docker,nginx,prometheus,grafana,githubactions)](#security-built-in)
 
 **Contents:** [Why](#why) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Security](#security-built-in) · [Built with](#built-with) · [Run it](#run-it-locally) · [Team](#team) · [More details](#more-details)
@@ -28,12 +27,32 @@ RedditLens collects the full comment threads, scores them, organizes them, and l
 
 ## How it works
 
-```
-Browser ──HTTPS──> nginx + WAF ──> gateway ──> auth-svc (who you are, what you may do)
-                                       │
-                                       └──> Redis queue ──> scraper (Reddit) ──> PostgreSQL + pgvector
-                                                                                   │
-                         live status (WebSocket) <── analysis (sentiment, embeddings, LLM SWOT, RAG)
+```mermaid
+flowchart LR
+    U["🌐 Browser<br/>Next.js"] -->|HTTPS| N["🛡️ nginx<br/>+ ModSecurity WAF"]
+    N --> G["🚪 gateway<br/>NestJS"]
+    G -->|who are you?| A["🔐 auth-svc<br/>NestJS · JWT · 2FA"]
+    A --- V["🗝️ Vault<br/>secrets"]
+    G -->|new job| Q[("⚡ Redis<br/>queue")]
+    Q --> S["🕷️ scraper<br/>FastAPI · Reddit"]
+    S --> D[("🐘 PostgreSQL<br/>+ pgvector")]
+    D --> AN["🧠 analysis<br/>sentiment · embeddings<br/>LLM SWOT · RAG"]
+    AN -->|job done| G
+    G -.->|live status · WebSocket| U
+    R["📊 reporting<br/>NestJS"] --> D
+    G --> R
+    P["📈 Prometheus<br/>+ Grafana"] -.->|metrics| A
+
+    classDef edge fill:#1E3A5F,stroke:#5B8CFF,color:#ffffff
+    classDef auth fill:#C2501A,stroke:#FFB088,color:#ffffff
+    classDef app fill:#123D2E,stroke:#34D399,color:#ffffff
+    classDef data fill:#3B1F5C,stroke:#B794F4,color:#ffffff
+    classDef ops fill:#3A3A3A,stroke:#A3A3A3,color:#ffffff
+    class U,N,G edge
+    class A,V auth
+    class S,AN,R app
+    class Q,D data
+    class P ops
 ```
 
 13+ services in Docker, one command to start. Every query is filtered by the organization taken from the verified token, so one team never sees another team's data.
