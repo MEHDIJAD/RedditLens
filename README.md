@@ -43,8 +43,6 @@ Browser ──HTTPS──> nginx + WAF ──> gateway ──> auth-svc (who you
 
 ## Security, built in
 
-<img src=".github/assets/auth-badge.gif" alt="Access badge: El Mehdi El Garouaz, Identity &amp; Security Engineer, auth-svc, 6 attacks tried, 6 blocked" width="380" align="right">
-
 The identity service (**auth-svc**, NestJS) decides who gets in and what they can do. Built by [El Mehdi El Garouaz](https://github.com/MEHDIJAD).
 
 - Passwords hashed with **argon2**; the real password is never stored
@@ -55,8 +53,6 @@ The identity service (**auth-svc**, NestJS) decides who gets in and what they ca
 - Secrets in **HashiCorp Vault**, a **ModSecurity WAF** in front, metrics in **Prometheus + Grafana**
 
 **Tested by attacking it:** a stolen token after logout, guessing 2FA codes, reusing old links, a removed member keeping access, two invites accepted at the same instant, and an API flood. All six were blocked on the running app.
-
-<br clear="right">
 
 ## Built with
 
