@@ -4,11 +4,8 @@
 
 ![RedditLens landing page: paste a thread, a subreddit or a keyword and get a scored SWOT](.github/assets/landing.jpg)
 
-[![RedditLens demo: pick a subreddit, collect and score every comment, get a SWOT with sources, ask questions](.github/assets/redditlens-demo.gif)](.github/assets/redditlens-demo.mp4)
-
-**▶ [Watch the full demo (1:50, with voice)](.github/assets/redditlens-demo.mp4)**
-
-[![Stack](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,nestjs,python,fastapi,postgres,redis,nginx,docker,prometheus,grafana,githubactions)](#built-with)
+**My part (auth-svc, monitoring):** 
+[![TypeScript, Node.js, NestJS, Prisma, PostgreSQL, Redis, Docker, nginx, Prometheus, Grafana, GitHub Actions](https://skillicons.dev/icons?i=ts,nodejs,nestjs,prisma,postgres,redis,docker,nginx,prometheus,grafana,githubactions)](#security-built-in)
 
 **Contents:** [Why](#why) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Security](#security-built-in) · [Built with](#built-with) · [Run it](#run-it-locally) · [Team](#team) · [More details](#more-details)
 
