@@ -1,6 +1,6 @@
-_This project has been created as part of the 42 curriculum by ymazini, eel-garo, osouadi, ebabkran, hkhairi._
+# RedditLens
 
-# RedditLens: social intelligence for small teams
+**Your customers already explain your market on Reddit. RedditLens reads a whole community in seconds, scores every comment, writes a SWOT where each point links to the real comment, and answers your questions with sources.**
 
 ![RedditLens landing page: paste a thread, a subreddit or a keyword and get a scored SWOT](.github/assets/landing.jpg)
 
@@ -8,36 +8,95 @@ _This project has been created as part of the 42 curriculum by ymazini, eel-garo
 
 **▶ [Watch the full demo (1:50, with voice)](.github/assets/redditlens-demo.mp4)**
 
-> Your customers already explain your market on Reddit. RedditLens reads a whole community in seconds, scores every comment, writes a SWOT where each point links to the real comment, and answers your questions with sources.
+[![Stack](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,nestjs,python,fastapi,postgres,redis,nginx,docker,prometheus,grafana,githubactions)](#built-with)
 
-**Repository:** <https://github.com/MEHDIJAD/RedditLens> (continues the team project [ft_transcendence](https://github.com/yomazini/ft_transcendence)) · **API docs:** `https://localhost:8080/api/docs` after `make up`
+**Contents:** [Why](#why) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Security](#security-built-in) · [Built with](#built-with) · [Run it](#run-it-locally) · [Team](#team) · [More details](#more-details)
 
-[![Stack](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,nestjs,python,fastapi,postgres,redis,nginx,docker,prometheus,grafana,githubactions)](#technical-stack)
+## Why
 
-**Contents:** [Description](#description) · [Instructions](#instructions) · [Team](#team-information) · [Project management](#project-management) · [Stack](#technical-stack) · [Database](#database-schema) · [Features](#features-list) · [Modules](#modules) · [Contributions](#individual-contributions) · [Resources](#resources) · [Contact](#contact)
+- Founders and small teams need to know what customers really say, but reading thousands of Reddit comments by hand does not scale.
+- Social listening tools are priced for big companies.
+- A chatbot gives a quick summary of a few pages, with no structure and no way to check where an idea came from.
 
+RedditLens collects the full comment threads, scores them, organizes them, and links every insight back to the comment it came from.
 
-## Description
+## What it does
 
-**RedditLens** (first named InsightFlow) changes public Reddit discussions into market insight. A founder types a subreddit, a keyword, a post or a user. The platform collects the comment threads and gives a sentiment score to each comment. It keeps the comments as vectors and sends the most relevant comments to an LLM. The LLM writes a **SWOT analysis** and a **Blue Ocean** strategy canvas. The founder can then **ask questions** about the data (RAG). The answers cite the original comments.
+- **Collect:** type a subreddit, a keyword, a post or a user. The job status updates live in the browser.
+- **Score:** every comment gets a sentiment score; the dashboard shows trends, filters and splits.
+- **Synthesize:** an LLM writes a **SWOT** and a **Blue Ocean** canvas. Every point cites real comments; points with invented citations are removed.
+- **Ask:** chat with the data (RAG). Each answer lists its sources, and each source opens the original comment on Reddit.
+- **Share:** export to CSV, XLSX or JSON, or copy a report as Markdown for Notion or Slack.
+- **Work as a team:** organizations with Admin / Analyst / Viewer roles, email invites, an activity log, paid plans (Stripe test mode) and a public API key.
 
-**Goal:** give solo founders and small teams fast customer research ("what do customers really say?") at a low cost.
+## How it works
 
-**Key features**
+```
+Browser ──HTTPS──> nginx + WAF ──> gateway ──> auth-svc (who you are, what you may do)
+                                       │
+                                       └──> Redis queue ──> scraper (Reddit) ──> PostgreSQL + pgvector
+                                                                                   │
+                         live status (WebSocket) <── analysis (sentiment, embeddings, LLM SWOT, RAG)
+```
 
-- Multi-tenant **organizations** with roles (Admin / Analyst / Viewer), email invitations and an **activity log** (logins, 2FA, password and team changes).
-- Email + password signup, **42 OAuth** and **Google** login (optional), **2FA (TOTP)** with one-time **recovery codes**, password reset, change of email and password, GDPR export and account deletion. Emails are case-insensitive and every email link works once.
-- **Jobs**: collect Reddit data by keyword, subreddit, post or user. The job status updates live in the browser (WebSocket).
-- **Analysis**: VADER sentiment score for each comment, and an average sentiment score for each report. 384-dimension embeddings in PostgreSQL (`pgvector`). The LLM (Claude Sonnet through OpenRouter, Gemma as fallback) writes the SWOT and Blue Ocean reports; points that cite comments that do not exist are removed before saving.
-- **RAG chat**: ask questions about the comments of a job. The answers cite their sources, and each source opens the original comment **on Reddit**.
-- **Comments page**: every comment of a job with its sentiment, filters (positive / neutral / negative), search, sort, pages, a sentiment split bar and **CSV export**.
-- **Analytics dashboard**: charts, date range and sentiment filters, live updates, report viewer, **CSV / XLSX / JSON export**, **copy a report as Markdown**.
-- **Paid plans**: demo checkout with `stripe test-mode` (no real money). The plan limits the number of members.
-- **Public API** with an API key for each organization.
-- Security: ModSecurity **WAF**, HashiCorp **Vault** for secrets, data isolation for each organization, HTTPS only, **30 API requests per minute per IP** in nginx (burst 40).
-- Operations: **Prometheus + Grafana** (16 dashboards, 5 alert rules), **status page** (Gatus), daily database **backups** to MinIO and a **restore procedure**.
+13+ services in Docker, one command to start. Every query is filtered by the organization taken from the verified token, so one team never sees another team's data.
 
-## Instructions
+## Security, built in
+
+<img src=".github/assets/auth-badge.gif" alt="Access badge: El Mehdi El Garouaz, Identity &amp; Security Engineer, auth-svc, 6 attacks tried, 6 blocked" width="380" align="right">
+
+The identity service (**auth-svc**, NestJS) decides who gets in and what they can do. Built by [El Mehdi El Garouaz](https://github.com/MEHDIJAD).
+
+- Passwords hashed with **argon2**; the real password is never stored
+- **2FA** (TOTP) with single-use recovery codes
+- **JWT** valid for one hour; logout really ends it (Redis denylist and a revoke cutoff)
+- Sign in with **42** or **Google** (OAuth 2.0)
+- Roles per organization, invite and reset links that work only once
+- Secrets in **HashiCorp Vault**, a **ModSecurity WAF** in front, metrics in **Prometheus + Grafana**
+
+**Tested by attacking it:** a stolen token after logout, guessing 2FA codes, reusing old links, a removed member keeping access, two invites accepted at the same instant, and an API flood. All six were blocked on the running app.
+
+<br clear="right">
+
+## Built with
+
+<p align="center"><img src=".github/assets/auth-stack.png" alt="Stack used on the identity and security side: TypeScript, NestJS, Node.js, Prisma, PostgreSQL, Redis, JWT, Passport, Vault, Docker, nginx, Prometheus, Grafana, GitHub Actions, Next.js, React, Swagger, Jest" width="520"></p>
+
+<details>
+<summary><b>The full stack, layer by layer</b></summary>
+
+| Layer         | Technology                                                                                       | Why                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Frontend      | Next.js (React, TypeScript), Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Socket.IO client | a component framework and fast styling; Query keeps API data in a cache; Socket.IO gives live job status |
+| Entry point   | nginx + ModSecurity (OWASP CRS), TLS                                                             | one entry point, HTTPS, a WAF against injections, security headers                                       |
+| Gateway       | NestJS                                                                                           | authentication check, rate limit, WebSocket relay, job queue producer, API keys                          |
+| Auth          | NestJS, Passport (JWT, 42 OAuth, Google OAuth), argon2, otplib (TOTP), Prisma                    | modules and guards; argon2 is a modern password hash; Google accounts are linked by their account id     |
+| Reporting     | NestJS, Prisma                                                                                   | aggregations, exports, scheduled backups                                                                 |
+| Scraper       | Python, BullMQ worker                                                                            | Python is good for scraping; the queue keeps it separate from the API                                    |
+| Analysis      | FastAPI, VADER, sentence-transformers, OpenRouter LLM (Claude Sonnet, Gemma fallback)            | local sentiment and embeddings; the LLM is used only for the synthesis, and its citations are checked    |
+| Database      | **PostgreSQL + pgvector**                                                                        | relational data **and** vector search in one database, with filters for each organization                |
+| Queue / cache | Redis (BullMQ, pub/sub)                                                                          | async jobs between services, live events                                                                 |
+| Secrets       | HashiCorp Vault (AppRole for each service)                                                       | no secrets in code or images; each service reads only its own secrets                                    |
+| Observability | Prometheus, Grafana, postgres / redis / node exporters                                           | metrics, dashboards, alerts                                                                              |
+| Status page   | Gatus                                                                                            | health of every service on one page                                                                      |
+| Storage       | MinIO                                                                                            | database backups                                                                                         |
+| Payments      | `stripe test-mode` + the Stripe Node library                               | demo of paid plans with the real Stripe API shape and no real money                                      |
+| Delivery      | Docker Compose, Make, GitHub Actions (Gitleaks, Docker build)                                    | start with one command; CI checks for secrets and builds the images                                      |
+
+</details>
+
+## Run it locally
+
+```bash
+git clone https://github.com/MEHDIJAD/RedditLens.git RedditLens && cd RedditLens
+cp .env.example .env     # fill every changeme
+make up                  # build and start everything
+```
+
+Then open <https://localhost:8080> (the certificate is self-signed: **Advanced → Proceed**).
+
+<details>
+<summary><b>Full setup: prerequisites, .env, OAuth, commands</b></summary>
 
 ### Prerequisites
 
@@ -131,7 +190,9 @@ The certificate is self-signed. Chrome shows a warning one time: click **Advance
 
 Other commands: `make down` (stop, keep the data) · `make clean` (stop and delete all data) · `make cleardb` (empty the database) · `make logs s=<service>` · `make exec s=<service>` · `make recover` (restore the database from a backup, see `restore-svc/README_database_recovery.md`).
 
-## Team Information
+</details>
+
+## Team
 
 | Member              | Login    | Role(s)                  | Responsibilities                                                                                              |
 | ------------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- |
@@ -141,69 +202,16 @@ Other commands: `make down` (stop, keep the data) · `make clean` (stop and dele
 | Elmadani Babkrani   | ebabkran | Developer                | scraper-svc, nginx + ModSecurity WAF, TLS, Vault, Redis / BullMQ                                                          |
 | Hamza Khairi        | hkhairi  | Developer                | frontend base and layout, billing, API key page, legal pages, CI                                              |
 
-## Project Management
+## More details
 
-- **Organization:** one owner for each service (table above). We started with 2 weeks of learning and planning (July 2026). The first commit is from 2026-08-06. The build took more time than the 8 weeks in our first plan; it continued until November 2026, and the RedditLens work (Google login, recovery codes, activity log, the demo video) continued in December 2026. We had integration days when services had to work together.
-- **Tasks:** GitHub Issues (one issue for each feature or fix, assigned to its owner), feature branches, pull requests into `dev` (the branch is protected: a PR and the Gitleaks check are necessary).
-- **Reviews:** a teammate reviews each PR before the merge.
-- **Git history:** each member commits their own work on their own branches. Commit messages use `type(scope): message` (for example `feat(auth): …`, `fix(compose): …`).
-- **Communication:** Discord server (daily messages, screenshots of problems, PR links).
-- **Docs:** OpenAPI documentation generated from the code, served by Swagger at `/api/docs`.
+<details>
+<summary><b>Who built what</b></summary>
 
-## Technical Stack
-
-| Layer         | Technology                                                                                       | Why                                                                                                      |
-| ------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Frontend      | Next.js (React, TypeScript), Tailwind CSS, shadcn/ui, Recharts, TanStack Query, Socket.IO client | a component framework and fast styling; Query keeps API data in a cache; Socket.IO gives live job status |
-| Entry point   | nginx + ModSecurity (OWASP CRS), TLS                                                             | one entry point, HTTPS, a WAF against injections, security headers                                       |
-| Gateway       | NestJS                                                                                           | authentication check, rate limit, WebSocket relay, job queue producer, API keys                          |
-| Auth          | NestJS, Passport (JWT, 42 OAuth, Google OAuth), argon2, otplib (TOTP), Prisma                    | modules and guards; argon2 is a modern password hash; Google accounts are linked by their account id     |
-| Reporting     | NestJS, Prisma                                                                                   | aggregations, exports, scheduled backups                                                                 |
-| Scraper       | Python, BullMQ worker                                                                            | Python is good for scraping; the queue keeps it separate from the API                                    |
-| Analysis      | FastAPI, VADER, sentence-transformers, OpenRouter LLM (Claude Sonnet, Gemma fallback)            | local sentiment and embeddings; the LLM is used only for the synthesis, and its citations are checked    |
-| Database      | **PostgreSQL + pgvector**                                                                        | relational data **and** vector search in one database, with filters for each organization                |
-| Queue / cache | Redis (BullMQ, pub/sub)                                                                          | async jobs between services, live events                                                                 |
-| Secrets       | HashiCorp Vault (AppRole for each service)                                                       | no secrets in code or images; each service reads only its own secrets                                    |
-| Observability | Prometheus, Grafana, postgres / redis / node exporters                                           | metrics, dashboards, alerts                                                                              |
-| Status page   | Gatus                                                                                            | health of every service on one page                                                                      |
-| Storage       | MinIO                                                                                            | database backups                                                                                         |
-| Payments      | `stripe test-mode` + the Stripe Node library                               | demo of paid plans with the real Stripe API shape and no real money                                      |
-| Delivery      | Docker Compose, Make, GitHub Actions (Gitleaks, Docker build)                                    | start with one command; CI checks for secrets and builds the images                                      |
-
-
-## Database Schema
-
-```
-Organization 1 ──< role_and_organization 1 ── 1 User      (role: Admin | Analyst | Viewer; one organization per user)
-Organization 1 ──  0..1 ApiKey ── 1 User                 (one API key per organization)
-Organization 1 ──  0..1 Subscription                    (plan: Free | Premium | Extra, Stripe subscription)
-Organization 1 ──< Job
-Organization 1 ──< ActivityLog                           (who did what: logins, 2FA, password, team changes)
-User         1 ──< RecoveryCode                          (2FA recovery codes, hashed, single use)
-Job          1 ──< SubJob                                (pages of one scraping run)
-Job          1 ──< Comments ──< Comments (replies)       (text, upvotes, sentiment_score, embedding vector(384))
-Job          1 ──< Report                                (swot JSON, blue_ocean JSON, sentiment_score)
-Backups                                                  (backup files and their status)
-```
-
-| Table                   | Key fields (type)                                                                                                                                                                                  |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Organization`          | `id` (uuid), `name` (text), `description` (varchar 200), `stripeCustomerId?` (unique), `created_at`                                                                                                                              |
-| `User`                  | `id` (uuid), `email` (unique), `password` (argon2 hash), `two_factor_secret?`, `is_2fa_enabled`, `google_id?` (unique), `created_at`                                                                                      |
-| `role_and_organization` | `id`, `user_id` (**unique**: a user is in one organization), `org_id`, `role` (enum)                                                                                                               |
-| `ApiKey`                | `id`, `org_id` (unique), `user_id` (unique), `key_hash` (unique), `prefix`, `label?`, `active`, `created_at`, `last_used_at?`, `revoked_at?`                                                       |
-| `Subscription`          | `id`, `organizationId` (unique), `plan` (enum Free / Premium / Extra), `status`, `stripePriceId`, `stripeSubscriptionId` (unique), `startDate`, `endDate`, `createdAt`, `updatedAt` |
-| `Job`                   | `id`, `org_id`, `name`, `target`, `mode` (Keyword / Subreddit / Post / User), `status` (Queued / Scraping / Running / Done / Failed), `customer_persona?` (JSON), `created_at` |
-| `SubJob`                | `id`, `job_id`, `next_id?` (unique), `url`, `data?` (JSON), `created_at`                                                                                                                           |
-| `Comments`              | `id`, `job_id`, `reddit_id`, `hash` (varchar 64), `text`, `author?`, `permalink?` (Reddit link), `upvotes` (int), `sentiment_score?` (float), `parent_id?`, `embedding?` (pgvector), `created_at`, `updated_at`                |
-| `Report`                | `id`, `job_id`, `swot` (JSON), `blue_ocean` (JSON), `sentiment_score?` (float), `conclusion?`, `created_at`                                                                                        |
-| `Backups`               | `id`, `fileName`, `filePath`, `s3Key?`, `fileSize?`, `status` (IN_PROGRESS / SUCCESS / FAILED / RESTORED), `errorMessage?`, `created_at`                                                           |
-| `RecoveryCode`          | `id`, `user_id`, `code_hash` (SHA-256), `used_at?`, `created_at`; unique (`user_id`, `code_hash`)                                                                                              |
-| `ActivityLog`           | `id`, `org_id`, `user_id?`, `email`, `action`, `detail?` (varchar 300), `created_at`; index (`org_id`, `created_at`)                                                                              |
-
-When an organization is deleted, its memberships, API key, subscription, activity log, jobs, sub-jobs, comments and reports are also deleted (cascade). Every query on organization data uses the `org_id` from the verified token, never from the request.
-
-## Features List
+- **Youssef**: gateway (routing, JWT and API key check, rate limit, WebSocket rooms, auth proxy), analysis-svc (sentiment, embeddings, LLM synthesis with fallbacks, RAG), BullMQ pipeline, Vault wiring for gateway / analysis, `/metrics` for both. _Challenge:_ free LLM models returned 404 / 429 → a list of fallback models and a built-in report.
+- **Mehdi**: auth-svc from start to end (signup, login, logout denylist, 42 OAuth, 2FA, organizations, members, invites, roles, password flows, GDPR, Swagger), auth and settings pages, Prometheus + Grafana module, branch integration. _Challenge:_ guard order in NestJS (an interceptor did not count 401 errors → a middleware). After the evaluation: Google OAuth, 2FA recovery codes, activity log, comments page, Reddit links, cited reports with Claude Sonnet, nginx rate limit, RedditLens rebrand.
+- **Ossama**: PostgreSQL schema and migrations (pgvector), reporting-svc (reports, exports, backups with HMAC to MinIO, restore), analytics dashboard and report UI, status page.
+- **Madani**: Reddit scraper (4 modes: post, keyword, subreddit, user), nginx + ModSecurity WAF, TLS, Vault production mode (auto-unseal, AppRole and a policy for each service, secret rotation).
+- **Hamza**: frontend base (Next.js layout, components, theme), billing with `stripe test-mode`, API key page, legal pages.
 
 | Feature                          | What it does                                                                                                                          | Who                                           |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -240,7 +248,57 @@ When an organization is deleted, its memberships, API key, subscription, activit
 | Copy as Markdown                 | copy a report in one click to paste in Notion, Slack or a document                                                                    | Mehdi                                         |
 | Rate limit                       | nginx: 30 API requests per minute per IP, burst 40; a rate-limited user stays signed in                                               | Mehdi                                         |
 
-## Modules
+</details>
+
+<details>
+<summary><b>Database schema</b></summary>
+
+```
+Organization 1 ──< role_and_organization 1 ── 1 User      (role: Admin | Analyst | Viewer; one organization per user)
+Organization 1 ──  0..1 ApiKey ── 1 User                 (one API key per organization)
+Organization 1 ──  0..1 Subscription                    (plan: Free | Premium | Extra, Stripe subscription)
+Organization 1 ──< Job
+Organization 1 ──< ActivityLog                           (who did what: logins, 2FA, password, team changes)
+User         1 ──< RecoveryCode                          (2FA recovery codes, hashed, single use)
+Job          1 ──< SubJob                                (pages of one scraping run)
+Job          1 ──< Comments ──< Comments (replies)       (text, upvotes, sentiment_score, embedding vector(384))
+Job          1 ──< Report                                (swot JSON, blue_ocean JSON, sentiment_score)
+Backups                                                  (backup files and their status)
+```
+
+| Table                   | Key fields (type)                                                                                                                                                                                  |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Organization`          | `id` (uuid), `name` (text), `description` (varchar 200), `stripeCustomerId?` (unique), `created_at`                                                                                                                              |
+| `User`                  | `id` (uuid), `email` (unique), `password` (argon2 hash), `two_factor_secret?`, `is_2fa_enabled`, `google_id?` (unique), `created_at`                                                                                      |
+| `role_and_organization` | `id`, `user_id` (**unique**: a user is in one organization), `org_id`, `role` (enum)                                                                                                               |
+| `ApiKey`                | `id`, `org_id` (unique), `user_id` (unique), `key_hash` (unique), `prefix`, `label?`, `active`, `created_at`, `last_used_at?`, `revoked_at?`                                                       |
+| `Subscription`          | `id`, `organizationId` (unique), `plan` (enum Free / Premium / Extra), `status`, `stripePriceId`, `stripeSubscriptionId` (unique), `startDate`, `endDate`, `createdAt`, `updatedAt` |
+| `Job`                   | `id`, `org_id`, `name`, `target`, `mode` (Keyword / Subreddit / Post / User), `status` (Queued / Scraping / Running / Done / Failed), `customer_persona?` (JSON), `created_at` |
+| `SubJob`                | `id`, `job_id`, `next_id?` (unique), `url`, `data?` (JSON), `created_at`                                                                                                                           |
+| `Comments`              | `id`, `job_id`, `reddit_id`, `hash` (varchar 64), `text`, `author?`, `permalink?` (Reddit link), `upvotes` (int), `sentiment_score?` (float), `parent_id?`, `embedding?` (pgvector), `created_at`, `updated_at`                |
+| `Report`                | `id`, `job_id`, `swot` (JSON), `blue_ocean` (JSON), `sentiment_score?` (float), `conclusion?`, `created_at`                                                                                        |
+| `Backups`               | `id`, `fileName`, `filePath`, `s3Key?`, `fileSize?`, `status` (IN_PROGRESS / SUCCESS / FAILED / RESTORED), `errorMessage?`, `created_at`                                                           |
+| `RecoveryCode`          | `id`, `user_id`, `code_hash` (SHA-256), `used_at?`, `created_at`; unique (`user_id`, `code_hash`)                                                                                              |
+| `ActivityLog`           | `id`, `org_id`, `user_id?`, `email`, `action`, `detail?` (varchar 300), `created_at`; index (`org_id`, `created_at`)                                                                              |
+
+When an organization is deleted, its memberships, API key, subscription, activity log, jobs, sub-jobs, comments and reports are also deleted (cascade). Every query on organization data uses the `org_id` from the verified token, never from the request.
+
+</details>
+
+<details>
+<summary><b>Project management</b></summary>
+
+- **Organization:** one owner for each service (table above). We started with 2 weeks of learning and planning (July 2026). The first commit is from 2026-08-06. The build took more time than the 8 weeks in our first plan; it continued until November 2026, and the RedditLens work (Google login, recovery codes, activity log, the demo video) continued in December 2026. We had integration days when services had to work together.
+- **Tasks:** GitHub Issues (one issue for each feature or fix, assigned to its owner), feature branches, pull requests into `dev` (the branch is protected: a PR and the Gitleaks check are necessary).
+- **Reviews:** a teammate reviews each PR before the merge.
+- **Git history:** each member commits their own work on their own branches. Commit messages use `type(scope): message` (for example `feat(auth): …`, `fix(compose): …`).
+- **Communication:** Discord server (daily messages, screenshots of problems, PR links).
+- **Docs:** OpenAPI documentation generated from the code, served by Swagger at `/api/docs`.
+
+</details>
+
+<details>
+<summary><b>42 ft_transcendence: modules and points</b></summary>
 
 ### Claimed modules
 
@@ -274,15 +332,10 @@ When an organization is deleted, its memberships, API key, subscription, activit
 
 **Modules of choice:** none. All modules above are from the subject's list.
 
-## Individual Contributions
+</details>
 
-- **Youssef**: gateway (routing, JWT and API key check, rate limit, WebSocket rooms, auth proxy), analysis-svc (sentiment, embeddings, LLM synthesis with fallbacks, RAG), BullMQ pipeline, Vault wiring for gateway / analysis, `/metrics` for both. _Challenge:_ free LLM models returned 404 / 429 → a list of fallback models and a built-in report.
-- **Mehdi**: auth-svc from start to end (signup, login, logout denylist, 42 OAuth, 2FA, organizations, members, invites, roles, password flows, GDPR, Swagger), auth and settings pages, Prometheus + Grafana module, branch integration. _Challenge:_ guard order in NestJS (an interceptor did not count 401 errors → a middleware). After the evaluation: Google OAuth, 2FA recovery codes, activity log, comments page, Reddit links, cited reports with Claude Sonnet, nginx rate limit, RedditLens rebrand.
-- **Ossama**: PostgreSQL schema and migrations (pgvector), reporting-svc (reports, exports, backups with HMAC to MinIO, restore), analytics dashboard and report UI, status page.
-- **Madani**: Reddit scraper (4 modes: post, keyword, subreddit, user), nginx + ModSecurity WAF, TLS, Vault production mode (auto-unseal, AppRole and a policy for each service, secret rotation).
-- **Hamza**: frontend base (Next.js layout, components, theme), billing with `stripe test-mode`, API key page, legal pages.
-
-## Resources
+<details>
+<summary><b>Resources and how AI was used</b></summary>
 
 - Subject (`en.subject.pdf`) and evaluation sheet: ft_transcendence project page on the 42 intra.
 - NestJS: <https://docs.nestjs.com> · FastAPI: <https://fastapi.tiangolo.com> · Next.js: <https://nextjs.org/docs>
@@ -294,9 +347,13 @@ When an organization is deleted, its memberships, API key, subscription, activit
 - Stripe API: <https://docs.stripe.com/api>
 - VADER: <https://github.com/cjhutto/vaderSentiment> · sentence-transformers: <https://www.sbert.net>
 
-### How AI was used
+**How AI was used:** We used AI as a learning aid: it explained concepts, suggested what to read first, discussed best practices with us and helped us find gaps in our knowledge. This covered NestJS, FastAPI, Prometheus, Vault and Docker. AI also helped us correct some wrong information we had, and we used it to write the prompt skills in `analysis-svc/skills/` (SWOT, Blue Ocean, RAG follow-up, data sufficiency, feature suggestions) that the analysis service sends to the LLM, and this `README.md` file.
 
-We used AI as a learning aid: it explained concepts, suggested what to read first, discussed best practices with us and helped us find gaps in our knowledge. This covered NestJS, FastAPI, Prometheus, Vault and Docker. AI also helped us correct some wrong information we had, and we used it to write the prompt skills in `analysis-svc/skills/` (SWOT, Blue Ocean, RAG follow-up, data sufficiency, feature suggestions) that the analysis service sends to the LLM, and this `README.md` file.
+</details>
+
+## Origin
+
+_RedditLens started as ft_transcendence, the final common-core project of the 42 curriculum, built by ymazini, eel-garo, osouadi, ebabkran and hkhairi (team repository: [yomazini/ft_transcendence](https://github.com/yomazini/ft_transcendence), first named InsightFlow). This repository continues it as a product._
 
 ## Contact
 
